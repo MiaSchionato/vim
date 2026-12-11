@@ -41,6 +41,18 @@ let &t_SI = "\e[6 q"
 let &t_SR = "\e[4 q"
 let &t_EI = "\e[2 q"
 
+" Function to map <esc> to exit either insert-mode inside fish or exit
+" terminal mode inside vim based on fish_bind_mode variable and the signal
+" that watcher function gives us
+function! Tapi_UpdateMode(bufnum, arglist)
+    let l:mode = a:arglist[0]
+    if l:mode ==# 'default'
+        tnoremap <buffer> <Esc> <C-\><C-n>
+    else
+        silent! tunmap <buffer> <Esc>
+    endif
+endfunction
+
 
 " **********
 " Keybinds
@@ -129,9 +141,10 @@ augroup PureNetrwKeys
   autocmd FileType netrw nnoremap <buffer> <silent> q :bd<CR>
 augroup END
 
-" Git (tpope/vim-fugitive + airblade/vim-gitgutter + fzf.vim :Commits)
+" Git (tpope/vim-fugitive + MiaSchionato/git.vim + fzf.vim :Commits)
+" <leader>gd is mapped by git.vim (:GitDiffToggle) for inline diff
 nnoremap <leader>gs :Git<CR>
-nnoremap <leader>gd :Gdiffsplit<CR>
+nnoremap <leader>gD :Gdiffsplit<CR>
 nnoremap <leader>gc :Git commit<CR>
 nnoremap <leader>gp :Git push<CR>
 nnoremap <leader>gP :Git pull<CR>
@@ -195,10 +208,10 @@ call s:ensure('junegunn/fzf.vim')
 call s:ensure('MiaSchionato/ethereal.vim')
 call s:ensure('MiaSchionato/statusline.vim')
 call s:ensure('MiaSchionato/surround.vim')
+call s:ensure('MiaSchionato/git.vim')
 call s:ensure('yegappan/lsp')
 call s:ensure('tpope/vim-fugitive')
 call s:ensure('tpope/vim-vinegar')
-call s:ensure('airblade/vim-gitgutter')
 
 " LSP setup (yegappan/lsp): only registers servers actually installed on PATH
 let s:lsp_opts = #{
