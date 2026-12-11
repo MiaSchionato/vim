@@ -86,8 +86,9 @@ onoremap <expr> iq 'i' . s:smart_quote()
 xnoremap <expr> aq 'a' . s:smart_quote()
 onoremap <expr> aq 'a' . s:smart_quote()
 
-" Explorer and fzf
+" Explorer and fzf (vinegar opens current file's dir with cursor on the file)
 nnoremap <leader>ee :Ex<CR>
+nmap <leader>eo -
 nnoremap <leader>ff :Files<CR>
 nnoremap <leader>fo :History<CR>
 nnoremap <leader>fb :Buffers<CR>
@@ -119,8 +120,49 @@ nnoremap <leader>sl :wincmd l<CR>
 nnoremap <Up> "zddkP
 nnoremap <Down> "zddp
 
+" Oil-style navigation inside netrw / vim-vinegar (H parent, L open, q close, R refresh)
+augroup PureNetrwKeys
+  autocmd!
+  autocmd FileType netrw nmap <buffer> H -
+  autocmd FileType netrw nmap <buffer> L <CR>
+  autocmd FileType netrw nmap <buffer> R <C-l>
+  autocmd FileType netrw nnoremap <buffer> <silent> q :bd<CR>
+augroup END
+
+" Git (tpope/vim-fugitive + airblade/vim-gitgutter + fzf.vim :Commits)
+nnoremap <leader>gs :Git<CR>
+nnoremap <leader>gd :Gdiffsplit<CR>
+nnoremap <leader>gc :Git commit<CR>
+nnoremap <leader>gp :Git push<CR>
+nnoremap <leader>gP :Git pull<CR>
+nnoremap <leader>gb :Git blame<CR>
+nnoremap <leader>gl :Commits<CR>
+nnoremap <leader>ga :Gwrite<CR>
+nnoremap <leader>gr :Gread<CR>
+
 " Toggles
 nnoremap <leader>ts :StatuslineToggle<cr>
+
+" LSP (yegappan/lsp) — same keymaps as Neovim (avoiding gl which is Helix EOL)
+nnoremap gd :LspGotoDefinition<CR>
+nnoremap gr :LspShowReferences<CR>
+nnoremap K  :LspHover<CR>
+nnoremap <leader>La :LspCodeAction<CR>
+nnoremap <leader>Lr :LspRename<CR>
+nnoremap <leader>Ls :LspSymbolSearch<CR>
+nnoremap <leader>dd :LspDiag current<CR>
+nnoremap [d :LspDiag prev \| LspDiag current<CR>
+nnoremap ]d :LspDiag next \| LspDiag current<CR>
+inoremap <silent> <C-Space> <C-x><C-o>
+
+" Border and highlight for completion info popups (matches LSP floating windows)
+set completepopup=border:on,highlight:NormalFloat
+
+" Completion menu navigation: Tab / Shift-Tab cycle suggestions when open;
+" Enter confirms only if an item was selected, otherwise inserts a newline
+inoremap <expr> <Tab>   pumvisible() ? "\<C-n>" : "\<Tab>"
+inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<S-Tab>"
+inoremap <expr> <CR>    pumvisible() && complete_info(['selected']).selected != -1 ? "\<C-y>" : "\<CR>"
 
 
 " **********
@@ -153,6 +195,42 @@ call s:ensure('junegunn/fzf.vim')
 call s:ensure('MiaSchionato/ethereal.vim')
 call s:ensure('MiaSchionato/statusline.vim')
 call s:ensure('MiaSchionato/surround.vim')
+call s:ensure('yegappan/lsp')
+call s:ensure('tpope/vim-fugitive')
+call s:ensure('tpope/vim-vinegar')
+call s:ensure('airblade/vim-gitgutter')
+
+" LSP setup (yegappan/lsp): only registers servers actually installed on PATH
+let s:lsp_opts = #{
+      \ autoComplete: v:true,
+      \ omniComplete: v:true,
+      \ autoHighlightDiags: v:true,
+      \ popupBorder: v:true,
+      \ popupBorderChars: ['─', '│', '─', '│', '╭', '╮', '╯', '╰'],
+      \ popupBorderHighlight: 'FloatBorder',
+      \ popupHighlight: 'NormalFloat',
+      \ diagSignErrorText: '✘',
+      \ diagSignWarningText: '▲',
+      \ diagSignInfoText: '»',
+      \ diagSignHintText: '⚑',
+      \ }
+
+let s:lsp_candidates = [
+      \ #{ name: 'gopls',          filetype: ['go'],         path: 'gopls',                args: [] },
+      \ #{ name: 'clangd',         filetype: ['c', 'cpp'],   path: 'clangd',               args: [] },
+      \ #{ name: 'lua-ls',         filetype: ['lua'],        path: 'lua-language-server',  args: [] },
+      \ #{ name: 'pyright',        filetype: ['python'],     path: 'pyright-langserver',   args: ['--stdio'] },
+      \ #{ name: 'bashls',         filetype: ['sh', 'bash'], path: 'bash-language-server', args: ['start'] },
+      \ #{ name: 'rust-analyzer',  filetype: ['rust'],       path: 'rust-analyzer',        args: [] },
+      \ #{ name: 'csharp-ls',      filetype: ['cs'],         path: 'csharp-ls',            args: [] },
+      \ #{ name: 'markdown-oxide', filetype: ['markdown'],   path: 'markdown-oxide',       args: [] },
+      \ ]
+
+augroup PureVimLsp
+  autocmd!
+  autocmd User LspSetup call LspOptionsSet(s:lsp_opts)
+  autocmd User LspSetup call LspAddServer(filter(copy(s:lsp_candidates), {_, s -> executable(s.path)}))
+augroup END
 
 " Load pack/*/start/* now (normally Vim loads them *after* vimrc finishes),
 " so :colorscheme ethereal is already available on the very next line
