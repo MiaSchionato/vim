@@ -4,24 +4,43 @@
 set number
 set relativenumber
 
+" Detect filetype and load its built-in ftplugin + indent rules
 filetype plugin indent on
-set expandtab
+set expandtab           " Insert spaces instead of literal <Tab> characters
 set smartindent
-set shiftwidth=4
-set tabstop=4
-set softtabstop=4
+set shiftwidth=4        " Spaces per >> / << / auto-indent step
+set tabstop=4           " Visual width of a literal <Tab>
+set softtabstop=4       " Spaces inserted/deleted by <Tab>/<BS> in Insert mode
 
+" Fix ESC delay in terminal (especially closing fzf): wait only 10ms for
+" terminal key codes instead of falling back to timeoutlen (1000ms)
 set ttimeout
 set ttimeoutlen=10
+
+" Allow <BS> in Insert mode to delete auto-indent, line breaks (eol), and text
+" written before entering Insert mode (start)
 set backspace=indent,eol,start
 
-set laststatus=0
-set ruler
-set rulerformat=%50(%{PureStatusLine()}%)
-
+set incsearch           " Highlight matches live while typing /, ?, or :s/
+set hlsearch            " Keep search matches highlighted until :nohlsearch
+set ignorecase          " Case-insensitive search...
+set smartcase           " ...unless the pattern has an uppercase letter
+set updatetime=500      " Idle time (ms) before CursorHold (used by nohlsearch)
+set hidden              " Allow switching buffers without saving first
+set splitright          " Open vertical splits to the right
+set splitbelow          " Open horizontal splits below
 syntax on
 
+" Environment variable passed to child processes (tells fzf to use fd)
 let $FZF_DEFAULT_COMMAND = 'fd --type f --hidden --exclude .git'
+
+" Terminal cursor shape per mode (DECSCUSR escape sequences via &t_* options):
+"   &t_SI = Start Insert, &t_SR = Start Replace, &t_EI = End Insert (Normal)
+"   6 = steady bar (5 blinking), 4 = steady underline (3), 2 = steady block (1)
+let &t_SI = "\e[6 q"
+let &t_SR = "\e[4 q"
+let &t_EI = "\e[2 q"
+
 
 " **********
 " Keybinds
@@ -29,32 +48,64 @@ let $FZF_DEFAULT_COMMAND = 'fd --type f --hidden --exclude .git'
 let mapleader = ' '
 
 " Jumps
-nnoremap <leader>jo <C-o> 
-nnoremap <leader>ji <C-i> 
+nnoremap <leader>jo <C-o>
+nnoremap <leader>ji <C-i>
 
-" Helix goto first/last char in the line and redo
+" Some Helix-style motion
 noremap gl $
 noremap gh _
-noremap U <C-r>
+nnoremap U <C-r>
 
-" explorer and fzf
-nnoremap <leader>ee :Ex<CR> 
+
+" Custom text objects (x = Visual, o = Operator-pending, e.g. dip, cas, ci.)
+for [s:lhs, s:rhs] in [
+      \ ['is', 'i['], ['as', 'a['],
+      \ ['ic', 'i{'], ['ac', 'a{'],
+      \ ['ip', 'i('], ['ap', 'a('],
+      \ ['i.', 'is'], ['a.', 'as'],
+      \ ]
+  execute 'xnoremap ' . s:lhs . ' ' . s:rhs
+  execute 'onoremap ' . s:lhs . ' ' . s:rhs
+endfor
+
+" Smart quotes (iq / aq): picks " or ' if cursor is inside one, else the next
+" quote on the line (same logic as Neovim's smartQuote)
+function! s:smart_quote() abort
+  let l:line = getline('.')
+  let l:col = col('.')
+  let l:before = l:line[:l:col - 1]
+  if count(l:before, '"') % 2 == 1 | return '"' | endif
+  if count(l:before, "'") % 2 == 1 | return "'" | endif
+  let l:after = l:line[l:col:]
+  let l:d = stridx(l:after, '"')
+  let l:s = stridx(l:after, "'")
+  return (l:s != -1 && (l:d == -1 || l:s < l:d)) ? "'" : '"'
+endfunction
+xnoremap <expr> iq 'i' . s:smart_quote()
+onoremap <expr> iq 'i' . s:smart_quote()
+xnoremap <expr> aq 'a' . s:smart_quote()
+onoremap <expr> aq 'a' . s:smart_quote()
+
+" Explorer and fzf
+nnoremap <leader>ee :Ex<CR>
 nnoremap <leader>ff :Files<CR>
 nnoremap <leader>fo :History<CR>
 nnoremap <leader>fb :Buffers<CR>
 nnoremap <leader>fh :Helptags<CR>
 nnoremap <leader>fj :Jumps<CR>
 nnoremap <leader>fg :RG<CR>
+" Visual grep: yank selection into register z ("zy), then evaluate trim(@z)
+" via <C-r>=...<CR> to strip trailing newlines (^M) before running :Rg
 xnoremap <leader>fg "zy:Rg <C-r>=trim(@z)<CR><CR>
 
-" tabs
+" Tabs
 nnoremap <leader>wn :tabnew<CR>
 nnoremap <leader>wl :tabNext<CR>
 nnoremap <leader>wh :tabprevious<CR>
 nnoremap <leader>wq :tabclose<CR>
 nnoremap <leader>wo :tabonly<CR>
 
-" windows / splits
+" Windows / splits
 nnoremap <leader>sn :split<CR>
 nnoremap <leader>sv :vsplit<CR>
 nnoremap <leader>sq :close<CR>
@@ -64,13 +115,22 @@ nnoremap <leader>sj :wincmd j<CR>
 nnoremap <leader>sk :wincmd k<CR>
 nnoremap <leader>sl :wincmd l<CR>
 
+" move lines in normal-mode
+nnoremap <Up> "zddkP
+nnoremap <Down> "zddp
+
+" Toggles
+nnoremap <leader>ts :StatuslineToggle<cr>
+
+
 " **********
 " Plugins
 " **********
-" A little function to manage plugins because I like having control
-" Havely inspired by tonybtw.com's vimrc
+" Minimal auto-cloner into Vim's native pack/*/start/ directory
+" Heavily inspired by tonybtw.com's vimrc
 let s:plugin_dir = expand('~/.config/vim/pack/plugins/start')
 function! s:ensure(repo)
+  " Take the repo name after '/' (e.g. 'junegunn/fzf' -> 'fzf')
   let name = split(a:repo, '/')[-1]
   let path = s:plugin_dir . '/' . name
 
@@ -80,11 +140,21 @@ function! s:ensure(repo)
   endif
 endfunction
 
+" Built-in Vim 9.1 plugins
+silent! packadd comment
+silent! packadd nohlsearch
+silent! packadd matchit
+silent! packadd editexisting
+" silent! packadd helptoc
 
+" third-party plugins
 call s:ensure('junegunn/fzf')
 call s:ensure('junegunn/fzf.vim')
 call s:ensure('MiaSchionato/ethereal.vim')
 call s:ensure('MiaSchionato/statusline.vim')
+call s:ensure('MiaSchionato/surround.vim')
 
+" Load pack/*/start/* now (normally Vim loads them *after* vimrc finishes),
+" so :colorscheme ethereal is already available on the very next line
 packloadall
 colorscheme ethereal

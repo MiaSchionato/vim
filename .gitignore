@@ -1,4 +1,6 @@
 plugins/
+pack/
 **/*.env
 **.sw*
 .netrwhist
+.statusline_mode
