@@ -183,7 +183,13 @@ inoremap <expr> <CR>    pumvisible() && complete_info(['selected']).selected != 
 " **********
 " Minimal auto-cloner into Vim's native pack/*/start/ directory
 " Heavily inspired by tonybtw.com's vimrc
-let s:plugin_dir = expand('~/.config/vim/pack/plugins/start')
+
+if filereadable(expand('~/.config/vim/vimrc'))
+    let s:plugin_dir = expand('~/.config/vim/pack/plugins/start')
+else 
+    let s:plugin_dir = expand('~/.vim/pack/plugins/start')
+endif
+
 function! s:ensure(repo)
   " Take the repo name after '/' (e.g. 'junegunn/fzf' -> 'fzf')
   let name = split(a:repo, '/')[-1]
